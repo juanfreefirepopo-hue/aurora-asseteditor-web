@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Convertidor Aurora .asset</title>
+<meta name="claude:search" content="Convertidor web de imágenes a archivos .asset de Aurora, el dashboard de Xbox 360, y de .asset a PNG. Arrastras una portada, fondo, icono, banner o capturas, eliges compresión DXT y descargas el archivo GC, BK, GL o SS. Funciona todo en el navegador con el código de Aurora Asset Editor compilado a WebAssembly, con una interfaz oscura y verde estilo consola.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool for a console hobby: calm, exact, a little bit of dashboard glow
+   IDEA the Aurora game slot itself: each asset is shown at its true size and shape, like on the console
+   PICTURE the live preview of the encoded texture (decoded back from the .asset), large, in its real aspect
+   COLOUR fixed night palette: graphite ground, Xbox 360 green accent, silver for secondary text
+   TYPE Exo 2 for titles and prefixes, Inter for text
+   LAYOUT laptop: kind tabs over a stage (preview left, options right); phone: title, tabs, preview, options */
+:root{color-scheme:dark;--bg:#0d1110;--panel:#161c1a;--edge:#26302c;--ink:#eef3ef;--mute:#a7b3ad;--g:#6cc417;--gd:#3f8a0c;--warn:#ffb347;--bad:#ff6b5b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:radial-gradient(120% 140% at 85% -20%,#1f3a12 0,transparent 55%),var(--bg);border-bottom:1px solid var(--edge);padding-bottom:18px}
+.top{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:end;justify-content:space-between}
+h1{font:700 clamp(30px,4.4vw,46px)/1.05 "Exo 2",sans-serif;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h1 b{color:var(--g);font-weight:700}
+.lede{color:var(--mute);margin:8px 0 0;max-width:62ch}
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:4px;gap:4px}
+.seg button{min-height:44px}
+button{font:600 15px Inter,sans-serif;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:9px;padding:8px 16px;cursor:pointer}
+button:focus-visible,input:focus-visible,label.drop:focus-within{outline:2px solid var(--g);outline-offset:2px}
+button[aria-pressed=true]{background:var(--g);color:#0b1405}
+button:disabled{opacity:.45;cursor:not-allowed}
+.kinds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:22px}
+.kinds button{display:grid;text-align:start;gap:2px;background:var(--panel);border-color:var(--edge);padding:12px 14px;min-height:72px}
+.kinds button span{font:700 22px "Exo 2",sans-serif;color:var(--g)}
+.kinds button small{color:var(--mute);font-weight:500;font-size:13px}
+.kinds button[aria-pressed=true]{background:#1c2a17;border-color:var(--g);color:var(--ink)}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:start}
+.slots{display:grid;gap:14px}
+.slots.many{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.slot{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:12px}
+.slot h3{display:flex;justify-content:space-between;gap:8px;margin:0 0 8px;font:600 14px Inter,sans-serif;color:var(--mute)}
+.slot h3 em{font-style:normal;white-space:nowrap}
+label.drop{position:relative;display:grid;place-items:center;width:100%;border:2px dashed #3a4741;border-radius:10px;background:repeating-linear-gradient(45deg,#121715 0 12px,#141a18 12px 24px);cursor:pointer;overflow:hidden;color:var(--mute);text-align:center;font-size:14px}
+label.drop.over{border-color:var(--g);background:#17220f}
+label.drop.full{border-style:solid;border-color:#2f3a35}
+label.drop img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
+label.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.drop .hint{padding:10px}
+.drop .hint strong{display:block;color:var(--ink);font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.row button{background:#1d2522;border-color:var(--edge);min-height:40px;padding:6px 12px;font-size:14px}
+.side{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:18px;display:grid;gap:14px;position:sticky;top:16px}
+.side h2{font:700 22px "Exo 2",sans-serif;margin:0}
+.fname{font:700 20px "Exo 2",sans-serif;color:var(--g);overflow-wrap:anywhere}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:15px}
+.check input{width:20px;height:20px;accent-color:var(--g);margin-top:2px;flex:none}
+.check small{display:block;color:var(--mute);font-size:13px}
+.field label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+.field input{width:100%;font:600 16px "Exo 2",monospace;letter-spacing:.06em;text-transform:uppercase;background:#0f1412;color:var(--ink);border:1px solid #3a4741;border-radius:9px;padding:10px 12px;min-height:44px}
+.big{background:var(--g);color:#0b1405;font-size:16px;min-height:50px;width:100%}
+.big:hover:not(:disabled){background:#7fd92a}
+.status{min-height:1.5em;font-size:14px;color:var(--mute)}
+.status.ok{color:var(--g)}.status.err{color:var(--bad)}.status.warn{color:var(--warn)}
+.note{font-size:13px;color:var(--mute);margin:0}
+.opened{display:grid;gap:16px}
+.file{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:16px}
+.file h3{margin:0 0 12px;font:700 20px "Exo 2",sans-serif;overflow-wrap:anywhere}
+.file h3 small{font:500 14px Inter,sans-serif;color:var(--mute);margin-left:8px}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.thumbs figure{margin:0;background:#0f1412;border:1px solid var(--edge);border-radius:10px;padding:10px}
+.thumbs img{display:block;width:100%;height:auto;border-radius:4px;background:repeating-conic-gradient(#222 0 25%,#2c2c2c 0 50%) 0 0/16px 16px}
+.thumbs figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-top:8px;font-size:13px;color:var(--mute)}
+.thumbs figcaption b{color:var(--ink);font-weight:600}
+.empty{display:grid;place-items:center;text-align:center;min-height:240px}
+footer{color:var(--mute);font-size:13px;border-top:1px solid var(--edge)}
+footer a{color:var(--g)}
+.loading{position:fixed;inset:auto 16px 16px auto;background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:10px 14px;font-size:14px}
+[hidden]{display:none!important}
+@media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}.side{position:static}}
+@media(max-width:600px){.kinds{grid-template-columns:repeat(2,minmax(0,1fr))}.seg{width:100%}.seg button{flex:1;padding:8px}}
+@media(prefers-reduced-motion:no-preference){label.drop img{animation:in .35s ease-out}@keyframes in{from{opacity:0;transform:scale(.98)}}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>Convertidor de assets de <b>Aurora</b></h1>
+        <p class="lede">Convierte tus imágenes en archivos <code>.asset</code> para el dashboard Aurora de Xbox 360, o saca las imágenes de un <code>.asset</code>. Todo se procesa en tu navegador y ningún archivo se sube a ningún lado.</p>
+      </div>
+      <div class="seg" role="group" aria-label="Modo">
+        <button id="m-make" aria-pressed="true">Imagen → .asset</button>
+        <button id="m-open" aria-pressed="false">.asset → imagen</button>
+      </div>
+    </div>
+    <div class="kinds" id="kinds" role="group" aria-label="Tipo de asset"></div>
+  </div>
+</header>
+
+<main class="band">
+  <div class="wrap">
+    <section id="make" class="stage">
+      <div id="slots" class="slots"></div>
+      <aside class="side">
+        <h2>Guardar</h2>
+        <div class="field">
+          <label for="tid">Title ID del juego (8 caracteres, opcional)</label>
+          <input id="tid" maxlength="8" placeholder="4D5307E6" autocomplete="off" spellcheck="false">
+        </div>
+        <div>
+          <div class="note">Nombre del archivo</div>
+          <div class="fname" id="fname">GC.asset</div>
+        </div>
+        <label class="check"><input type="checkbox" id="dxt" checked><span>Comprimir (DXT)<small>Archivos más pequeños, como guarda por defecto el editor original.</small></span></label>
+        <label class="check"><input type="checkbox" id="resize" checked><span>Ajustar al tamaño de Aurora<small>Estira la imagen al tamaño exacto que espera la consola.</small></span></label>
+        <button class="big" id="save" disabled>Descargar .asset</button>
+        <div class="status" id="status" role="status"></div>
+        <p class="note" id="zipnote" hidden>Aquí el archivo se descarga dentro de un .zip; descomprímelo y copia el .asset a la consola.</p>
+      </aside>
+    </section>
+
+    <section id="open" class="opened" hidden>
+      <label class="drop" id="adrop" style="min-height:180px">
+        <input type="file" id="afile" accept=".asset" multiple>
+        <span class="hint"><strong>Arrastra aquí uno o varios archivos .asset</strong>o haz clic para elegirlos (GC, BK, GL o SS)</span>
+      </label>
+      <div id="files"></div>
+    </section>
+  </div>
+</main>
+
+<footer class="band">
+  <div class="wrap">Usa el código de <a href="https://github.com/XboxUnity/AuroraAssetEditor">Aurora Asset Editor</a> (dominio público), compilado a WebAssembly, así que los archivos salen idénticos a los del programa de escritorio. Al abrir la página verás una portada de ejemplo generada por la propia página.</div>
+</footer>
+<div class="loading" id="loading">Cargando el convertidor…</div>
+
+<script type="module">
+{
+const KINDS = [
+  {id:'GC', name:'Portada', slots:[['cover','Portada',900,600]]},
+  {id:'BK', name:'Fondo', slots:[['background','Fondo',1280,720]]},
+  {id:'GL', name:'Icono y banner', slots:[['icon','Icono',64,64],['banner','Banner',420,95]]},
+  {id:'SS', name:'Capturas', slots:Array.from({length:20},(_, i)=>['screenshot'+(i+1),'Captura '+(i+1),1000,562])},
+];
+const $ = id => document.getElementById(id);
+const st = {kind:'GC', mode:'make', files:{}, previews:{}};
+let W = null, dl = null;
+
+const say = (t, c='') => { const s=$('status'); s.textContent=t; s.className='status '+c; };
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#'+c.charCodeAt(0)+';');
+const tick = () => new Promise(r => setTimeout(r, 20));
+const kind = () => KINDS.find(k => k.id === st.kind);
+
+// ---------- downloads: claude.ai frame (via zip) or a normal site (direct) ----------
+const inFrame = !!(window.claude && window.claude.use);
+if (inFrame) window.claude.use('downloads').then(d => { dl = d; }).catch(() => {});
+$('zipnote').hidden = !inFrame;
+const crcT = (() => { const t = new Uint32Array(256); for (let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;} return t; })();
+const crc32 = b => { let c=~0; for (let i=0;i<b.length;i++) c=crcT[(c^b[i])&255]^(c>>>8); return ~c>>>0; };
+function zip(name, data) {
+  const n = new TextEncoder().encode(name), crc = crc32(data), len = data.length;
+  const loc = new DataView(new ArrayBuffer(30)), cen = new DataView(new ArrayBuffer(46)), end = new DataView(new ArrayBuffer(22));
+  loc.setUint32(0,0x04034b50,true);loc.setUint16(4,20,true);loc.setUint32(14,crc,true);loc.setUint32(18,len,true);loc.setUint32(22,len,true);loc.setUint16(26,n.length,true);
+  cen.setUint32(0,0x02014b50,true);cen.setUint16(4,20,true);cen.setUint16(6,20,true);cen.setUint32(16,crc,true);cen.setUint32(20,len,true);cen.setUint32(24,len,true);cen.setUint16(28,n.length,true);
+  end.setUint32(0,0x06054b50,true);end.setUint16(8,1,true);end.setUint16(10,1,true);end.setUint32(12,46+n.length,true);end.setUint32(16,30+n.length+len,true);
+  return new Blob([loc,n,data,cen,n,end]);
+}
+async function offer(name, bytes) {
+  const isAsset = name.endsWith('.asset');
+  if (inFrame) {
+    const d = dl || await window.claude.use('downloads');
+    if (!d) throw new Error('Esta vista no permite descargar archivos. Abre la página en el navegador.');
+    const out = isAsset ? {filename: name.replace(/\.asset$/, '.zip'), data: zip(name, bytes)} : {filename: name, data: new Blob([bytes])};
+    try { await d.save(out); return 'saved'; }
+    catch (e) { if (e && e.code === 'declined') return 'declined'; throw new Error(e && e.message || 'No se pudo descargar.'); }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([bytes], {type:'application/octet-stream'}));
+  a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  return 'saved';
+}
+
+// ---------- making assets ----------
+function renderKinds() {
+  $('kinds').innerHTML = KINDS.map(k => {
+    const s = k.slots[0];
+    const size = k.id === 'GL' ? '64×64 y 420×95' : `${s[2]}×${s[3]}` + (k.id === 'SS' ? ', hasta 20' : '');
+    return `<button data-k="${k.id}" aria-pressed="${k.id===st.kind}"><span>${k.id}</span>${k.name}<small>${size}</small></button>`;
+  }).join('');
+}
+function renderSlots() {
+  const k = kind(), many = k.id === 'SS';
+  const shown = many ? k.slots.slice(0, Math.min(20, Math.max(4, filled().length + 1))) : k.slots;
+  $('slots').className = 'slots' + (many ? ' many' : '');
+  $('slots').innerHTML = shown.map(([id, label, w, h]) => {
+    const p = st.previews[id];
+    const maxW = id === 'icon' ? 'max-width:220px' : '';
+    return `<div class="slot"><h3>${label}<em>${w}×${h}</em></h3>
+      <label class="drop${p?' full':''}" data-s="${id}" style="aspect-ratio:${w}/${h};${maxW}">
+        <input type="file" accept="image/*,.dds,.tga,.qoi" ${many?'multiple':''} data-s="${id}">
+        ${p ? `<img alt="${label} convertida" src="${p}">` : `<span class="hint"><strong>${many?'Suelta imágenes':'Suelta una imagen'}</strong>${w<100?'o clic':'o haz clic para elegir'}</span>`}
+      </label>
+      ${p ? `<div class="row"><button data-png="${id}">Guardar PNG</button><button data-rm="${id}">Quitar</button></div>` : ''}</div>`;
+  }).join('');
+  if (many) $('slots').insertAdjacentHTML('afterbegin', `<p class="note" style="grid-column:1/-1">Puedes soltar varias capturas a la vez; ocupan los lugares libres en orden.</p>`);
+  updateSide();
+}
+const filled = () => kind().slots.filter(s => st.files[s[0]]).map(s => s[0]);
+function updateSide() {
+  const t = $('tid').value.replace(/[^0-9a-f]/gi, '').toUpperCase();
+  $('fname').textContent = `${st.kind}${t}.asset`;
+  $('save').disabled = !W || filled().length === 0;
+  $('tid').setAttribute('aria-invalid', t.length && t.length !== 8 ? 'true' : 'false');
+}
+function build(only) {
+  const b = new W.AssetBuilder(), dxt = $('dxt').checked, rs = $('resize').checked;
+  for (const id of only || filled()) { const f = st.files[id]; b.set_image(id, f.bytes, f.name, dxt, rs); }
+  return b;
+}
+async function refreshPreview(id) {
+  const b = build([id]), r = W.AssetReader.parse(b.to_bytes());
+  const png = r.export(id, 'png');
+  if (st.previews[id]) URL.revokeObjectURL(st.previews[id]);
+  st.previews[id] = URL.createObjectURL(new Blob([png], {type:'image/png'}));
+  b.free(); r.free();
+}
+async function setFiles(startId, list) {
+  if (!W) return say('El convertidor aún está cargando.', 'warn');
+  const k = kind(), ids = k.slots.map(s => s[0]);
+  let targets = [startId];
+  if (k.id === 'SS' && list.length > 1) targets = [startId, ...ids.filter(i => !st.files[i] && i !== startId)].slice(0, list.length);
+  for (let n = 0; n < targets.length && n < list.length; n++) {
+    const id = targets[n], f = list[n];
+    say(`Convirtiendo ${f.name}…`); await tick();
+    const prev = st.files[id];
+    st.files[id] = {name: f.name, bytes: new Uint8Array(await f.arrayBuffer())};
+    try { await refreshPreview(id); say(`Lista: ${f.name}`, 'ok'); }
+    catch (e) { if (prev) st.files[id] = prev; else delete st.files[id]; say(`No se pudo leer ${f.name}: ${e}`, 'err'); }
+  }
+  renderSlots();
+}
+async function reencodeAll() {
+  if (!W) return;
+  say('Aplicando ajustes…'); await tick();
+  for (const id of filled()) await refreshPreview(id);
+  renderSlots(); say('Ajustes aplicados.', 'ok');
+}
+
+// ---------- opening assets ----------
+async function openAssets(list) {
+  if (!W) return;
+  for (const f of list) {
+    const box = document.createElement('div'); box.className = 'file';
+    try {
+      const r = W.AssetReader.parse(new Uint8Array(await f.arrayBuffer()));
+      const slots = r.slots();
+      const figs = slots.map(s => {
+        const url = URL.createObjectURL(new Blob([r.export(s, 'png')], {type:'image/png'}));
+        return {s, url, info: r.info(s)};
+      });
+      box.innerHTML = `<h3>${esc(f.name)}<small>${slots.length ? slots.length + (slots.length === 1 ? ' imagen' : ' imágenes') : 'sin imágenes'}</small></h3>
+        <div class="thumbs">${figs.map(x => `<figure><img alt="${esc(x.s)}" src="${x.url}"><figcaption><span><b>${esc(label(x.s))}</b> · ${esc(x.info)}</span><button class="row" data-x="${esc(x.s)}" style="background:#1d2522;border-color:var(--edge);padding:6px 12px;min-height:40px">PNG</button></figcaption></figure>`).join('')}</div>`;
+      box._r = r; box._base = f.name.replace(/\.asset$/i, '');
+    } catch (e) { box.innerHTML = `<h3>${esc(f.name)}</h3><p class="status err">No es un .asset válido: ${esc(e)}</p>`; }
+    $('files').prepend(box);
+  }
+}
+const label = s => s.startsWith('screenshot') ? 'Captura ' + s.slice(10) : ({cover:'Portada', background:'Fondo', icon:'Icono', banner:'Banner'})[s] || s;
+
+// ---------- events ----------
+$('kinds').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; st.kind = b.dataset.k; renderKinds(); renderSlots(); say(''); });
+$('m-make').addEventListener('click', () => mode('make'));
+$('m-open').addEventListener('click', () => mode('open'));
+function mode(m) { st.mode = m; $('make').hidden = m !== 'make'; $('open').hidden = m !== 'open'; $('kinds').hidden = m !== 'make'; $('m-make').setAttribute('aria-pressed', m === 'make'); $('m-open').setAttribute('aria-pressed', m === 'open'); }
+$('slots').addEventListener('change', e => { const i = e.target.closest('input[data-s]'); if (i && i.files.length) setFiles(i.dataset.s, [...i.files]); i.value = ''; });
+$('slots').addEventListener('click', async e => {
+  const rm = e.target.closest('[data-rm]'), png = e.target.closest('[data-png]');
+  if (rm) { delete st.files[rm.dataset.rm]; URL.revokeObjectURL(st.previews[rm.dataset.rm]); delete st.previews[rm.dataset.rm]; renderSlots(); }
+  if (png) { const b = build([png.dataset.png]), r = W.AssetReader.parse(b.to_bytes()); try { await offer(png.dataset.png + '.png', r.export(png.dataset.png, 'png')); } catch (x) { say(x.message, 'err'); } }
+});
+for (const [ev, on] of [['dragover', true], ['dragenter', true], ['dragleave', false], ['drop', false]])
+  document.addEventListener(ev, e => {
+    const d = e.target.closest && e.target.closest('label.drop'); if (ev !== 'dragleave') e.preventDefault();
+    if (d) d.classList.toggle('over', on);
+    if (ev === 'drop') {
+      const list = [...e.dataTransfer.files]; if (!list.length) return;
+      if (list.every(f => /\.asset$/i.test(f.name))) { mode('open'); openAssets(list); return; }
+      if (st.mode !== 'make') mode('make');
+      setFiles(d && d.dataset.s ? d.dataset.s : ((kind().id === 'SS' && kind().slots.find(s => !st.files[s[0]])) || kind().slots[0])[0], list.filter(f => !/\.asset$/i.test(f.name)));
+    }
+  });
+$('afile').addEventListener('change', e => { openAssets([...e.target.files]); e.target.value = ''; });
+$('files').addEventListener('click', async e => {
+  const b = e.target.closest('[data-x]'); if (!b) return;
+  const box = b.closest('.file');
+  try { await offer(`${box._base}_${b.dataset.x}.png`, box._r.export(b.dataset.x, 'png')); } catch (x) { alertIn(box, x.message); }
+});
+const alertIn = (box, m) => { const p = document.createElement('p'); p.className = 'status err'; p.textContent = m; box.append(p); };
+$('tid').addEventListener('input', updateSide);
+$('dxt').addEventListener('change', reencodeAll);
+$('resize').addEventListener('change', reencodeAll);
+$('save').addEventListener('click', async () => {
+  const name = $('fname').textContent, t = $('tid').value.trim();
+  if (t && !/^[0-9a-f]{8}$/i.test(t)) say('El Title ID debe tener 8 caracteres hexadecimales; se usará tal cual.', 'warn');
+  try {
+    const b = build(), bytes = b.to_bytes(); b.free();
+    const r = await offer(name, bytes);
+    if (r === 'saved') say(`Descargado ${name} (${(bytes.length / 1024).toFixed(0)} KB).`, 'ok');
+    else say('Descarga cancelada.');
+  } catch (e) { say(String(e.message || e), 'err'); }
+});
+
+// ---------- start: load the WebAssembly core, then show a sample cover ----------
+renderKinds(); renderSlots();
+(async () => {
+  try {
+    W = await import('./aurora_web.js');
+    await W.default({module_or_path: './aurora_web_bg.wasm'});
+    $('loading').hidden = true; updateSide();
+    const c = document.createElement('canvas'); c.width = 900; c.height = 600; const g = c.getContext('2d');
+    const bg = g.createLinearGradient(0, 0, 900, 600); bg.addColorStop(0, '#1f4d0c'); bg.addColorStop(1, '#07140a'); g.fillStyle = bg; g.fillRect(0, 0, 900, 600);
+    g.fillStyle = '#0c0f0e'; g.fillRect(415, 0, 70, 600);
+    g.fillStyle = '#6cc417'; g.font = '700 64px "Exo 2", sans-serif'; g.fillText('EJEMPLO', 520, 300);
+    g.font = '500 26px Inter, sans-serif'; g.fillStyle = '#eef3ef'; g.fillText('Suelta aquí tu portada', 520, 350);
+    g.fillText('Contraportada', 60, 300);
+    const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+    if (!filled().length) { await setFiles('cover', [new File([blob], 'ejemplo.png')]); say('Portada de ejemplo cargada. Suelta la tuya encima para reemplazarla.'); }
+  } catch (e) { $('loading').textContent = 'No se pudo cargar el convertidor: ' + e; }
+})();
+}
+</script>
+</body>
+</html>
